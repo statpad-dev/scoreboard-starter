@@ -126,7 +126,7 @@ Statpad's stream applies the same rules for apps that follow plays live. [statpa
 
 ## Where to go next
 
-- [A fantasy football scoreboard for your Discord channel](https://statpad.dev/blog/discord-fantasy-scoreboard/?ref=starter) is the project this one grew from. It scores a fantasy matchup from each game's box score, which costs two more requests for every game in progress on each pass.
+- [A fantasy football scoreboard for your Discord channel](https://statpad.dev/blog/discord-fantasy-scoreboard/?ref=starter) is the project this one grew from. It scores a fantasy matchup from box scores, which costs two more requests on each pass for every game in the matchup that has started.
 - [A live NFL scoreboard in SwiftUI](https://github.com/statpad-dev/swiftui-live-scoreboard) follows one game play by play and resumes by seq after the phone drops its connection.
 - The [NFL](https://statpad.dev/nfl-api/?ref=starter) and [NBA](https://statpad.dev/nba-api/?ref=starter) pages show the responses for each league, and the [API docs](https://statpad.dev/docs?ref=starter) cover every endpoint.
 

@@ -9,7 +9,7 @@ import { createDiscord } from '../src/discord.mjs';
 
 const TOKEN = 'webhook-token-not-a-real-one';
 
-async function webhook({ deleted = false, slowDown = 0 } = {}) {
+async function webhook({ deleted = false, slowDown = 0, retryAfter = 0.01 } = {}) {
   const requests = [];
   let next = 1000;
   let limited = slowDown;
@@ -17,7 +17,7 @@ async function webhook({ deleted = false, slowDown = 0 } = {}) {
     let body = '';
     for await (const chunk of req) body += chunk;
     requests.push({ method: req.method, url: req.url, content: body && JSON.parse(body).content });
-    if (limited-- > 0) return res.writeHead(429, { 'Content-Type': 'application/json' }).end(JSON.stringify({ retry_after: 0.01 }));
+    if (limited-- > 0) return res.writeHead(429, { 'Content-Type': 'application/json' }).end(JSON.stringify({ retry_after: retryAfter }));
     if (req.method === 'PATCH' && deleted) return res.writeHead(404).end('{"message":"Unknown Message"}');
     const id = req.method === 'POST' ? String(next++) : req.url.split('/messages/')[1];
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id }));
@@ -70,6 +70,18 @@ test('gives up on an update after three 429s and sends the next one', async () =
 
 test("a malformed webhook URL doesn't end up in the error", () => {
   assert.throws(() => createDiscord(`https://discord.com:99999/api/webhooks/1/${TOKEN}`), (error) => !error.message.includes(TOKEN));
+});
+
+test('one update spends at most a minute on rate limits', async () => {
+  const hook = await webhook({ slowDown: 5, retryAfter: 45 });
+  let clock = 0;
+  const waits = [];
+  const discord = createDiscord(hook.url, { stateFile: stateFile(), log: () => {}, now: () => clock, wait: async (ms) => { waits.push(ms); clock += ms; } });
+  await assert.rejects(discord.update('one'), /rate limiting/);
+  hook.close();
+  // It waits the first 45 s, then gives up, because a second 45 s would pass the minute.
+  assert.deepEqual(waits, [45_000]);
+  assert.equal(hook.requests.length, 2);
 });
 
 test('waits when Discord answers 429, then sends', async () => {

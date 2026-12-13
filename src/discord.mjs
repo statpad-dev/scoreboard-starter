@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export function createDiscord(webhookUrl, { stateFile = '.discord-message.json', fetch = globalThis.fetch, log = console.log } = {}) {
+export function createDiscord(webhookUrl, { stateFile = '.discord-message.json', fetch = globalThis.fetch, log = console.log, wait = sleep, now = Date.now } = {}) {
   let url;
   try {
     url = new URL(webhookUrl);
@@ -20,7 +20,10 @@ export function createDiscord(webhookUrl, { stateFile = '.discord-message.json',
   };
   let last = '';
 
-  async function send(content, messageId, attempt = 1) {
+  // Discord is optional, so one update gets at most three requests and a minute in all, waits
+  // included, before it's dropped and the scoreboard moves on. The next update sends again.
+  async function send(content, messageId, budget) {
+    budget.requests--;
     const target = new URL(url);
     if (messageId) target.pathname += `/messages/${messageId}`;
     else target.searchParams.set('wait', 'true');
@@ -28,20 +31,20 @@ export function createDiscord(webhookUrl, { stateFile = '.discord-message.json',
       method: messageId ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(Math.max(1, Math.min(15_000, budget.until - now()))),
     });
-    // Discord is optional, so a rate limit gets three tries and at most a minute's wait before the
-    // update is dropped and the scoreboard moves on. The next board change sends again.
     if (res.status === 429) {
       const { retry_after } = await res.json().catch(() => ({}));
       const seconds = Number(retry_after) || 1;
-      if (attempt >= 3 || seconds > 60) throw new Error(`Discord is rate limiting this webhook for ${seconds} s, so this update was skipped.`);
+      if (budget.requests <= 0 || now() + seconds * 1_000 > budget.until) {
+        throw new Error(`Discord is rate limiting this webhook for ${seconds} s, so this update was skipped.`);
+      }
       log(`Discord asked the scoreboard to wait ${seconds} s.`);
-      await sleep(seconds * 1_000);
-      return send(content, messageId, attempt + 1);
+      await wait(seconds * 1_000);
+      return send(content, messageId, budget);
     }
     // The saved message was deleted, so post a new one.
-    if (res.status === 404 && messageId) return send(content, undefined);
+    if (res.status === 404 && messageId && budget.requests > 0) return send(content, undefined, budget);
     if (!res.ok) throw new Error(`Discord answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const message = await res.json();
     if (message.id !== messageId) {
@@ -52,10 +55,11 @@ export function createDiscord(webhookUrl, { stateFile = '.discord-message.json',
   }
 
   return {
-    // Sends content unless it's what the message already shows.
+    // Sends content unless it's what the message already shows. After a failed update the same
+    // content sends again, so calling update once more at the end repairs a skipped final board.
     async update(content) {
       if (content === last) return;
-      await send(content, saved());
+      await send(content, saved(), { requests: 3, until: now() + 60_000 });
       last = content;
     },
   };

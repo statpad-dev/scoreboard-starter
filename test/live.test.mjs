@@ -125,6 +125,16 @@ test('a failing API stops once the last good read is past the follow window', as
   assert.equal(api.requests.length, result.polls);
 });
 
+test('repeated rate limits stop once the follow window is over', async () => {
+  const limited = { problem: { status: 429, code: 'rate_limited', title: 'Too many requests' } };
+  const api = await standIn([slateAt(changes, 645), limited]);
+  let clock = Date.parse('2026-11-10T02:00:00Z');
+  const { result } = await follow(api.statpad, { now: () => clock, wait: async () => { clock += 60 * MIN; } });
+  api.close();
+  assert.equal(result.reason, 'the last good read says the slate is over');
+  assert.ok(api.requests.length < 15);
+});
+
 test('it stops on a rejected key', async () => {
   const api = await standIn([{ problem: { status: 401, code: 'unauthorized', title: 'Unauthorized' } }]);
   await assert.rejects(follow(api.statpad), { code: 'unauthorized' });

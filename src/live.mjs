@@ -81,16 +81,13 @@ export async function followSlate({ statpad, league, date, timeZone, pollMs, onS
           log(`The account has used this period's allowance, so the scoreboard stopped. It renews at ${error.resetsAt}.`);
           return { polls, counted, reason: 'quota_exhausted' };
         }
-        if (error.code === 'rate_limited') {
-          await wait((error.retryAfter ?? 1) * 1_000);
-          continue;
-        }
-        if (error.status >= 400 && error.status < 500) throw error;
+        if (error.status >= 400 && error.status < 500 && error.code !== 'rate_limited') throw error;
       }
       failures++;
       if (slate && nextPoll(slate.data, { now: now(), pollMs }).done) return { polls, counted, reason: 'the last good read says the slate is over' };
       if (!slate && failures >= 10) throw error;
-      const delay = Math.min(5 * MINUTE, pollMs * 2 ** failures);
+      const backoff = Math.min(5 * MINUTE, pollMs * 2 ** failures);
+      const delay = error.code === 'rate_limited' ? Math.max(backoff, (error.retryAfter ?? 1) * 1_000) : backoff;
       log(`This poll failed, so the scoreboard will try again in ${Math.round(delay / 1_000)} s. ${error.message}`);
       await wait(delay);
       continue;

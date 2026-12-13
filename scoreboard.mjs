@@ -31,6 +31,13 @@ const key = env.STATPAD_API_KEY?.trim();
 const tty = process.stdout.isTTY;
 const log = (line) => console.log(line);
 let discord;
+let message = '';
+
+// Sends the board to Discord, if it's set up. A failed update is logged, not fatal.
+async function toDiscord(content) {
+  message = content;
+  await discord?.update(content).catch((error) => log(`The Discord update failed: ${error.message}`));
+}
 
 let board = { title: '', rows: [], updated_at: null };
 let printed = '';
@@ -72,7 +79,7 @@ async function replay() {
     show(title, frame.rows);
     // Discord takes about one edit a second from a webhook, so the replay sends at most one every 2 s.
     if (discord && (final || Date.now() - sentAt >= 2_000)) {
-      await discord.update(discordText(title, frame.rows)).catch((error) => log(`The Discord update failed: ${error.message}`));
+      await toDiscord(discordText(title, frame.rows));
       sentAt = Date.now();
     }
     if (!final && seconds > 0) await sleep((seconds * 1_000) / frames.length);
@@ -100,7 +107,7 @@ async function live() {
       const left = allowance ? `, ${allowance.remaining.toLocaleString('en-US')} left this period` : '';
       const then = next.done ? `Stopping: ${next.reason}.` : `Next poll in ${Math.round(next.waitMs / 1_000)} s.`;
       show(title, rows, `Poll ${polls} ${notModified ? 'was a 304, not counted' : 'counted'}. ${counted} counted this run${left}. ${then}`);
-      if (discord) await discord.update(discordText(title, rows)).catch((error) => log(`The Discord update failed: ${error.message}`));
+      await toDiscord(discordText(title, rows));
     },
   });
   log(`Stopped after ${result.polls} polls, ${result.counted} of them counted against the monthly allowance.`);
@@ -115,6 +122,8 @@ try {
     log(`Serving the board at http://127.0.0.1:${port}`);
   }
   await (key ? live() : replay());
+  // If the last update was skipped, one more try, so the message doesn't stop short of the final board.
+  if (message) await toDiscord(message);
   if (args.serve) log('Still serving the last board. Press Ctrl+C to stop.');
 } catch (error) {
   if (error instanceof StatpadError && error.code === 'unauthorized') {
