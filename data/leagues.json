@@ -1,0 +1,121 @@
+[
+  {
+    "alias": "bundesliga",
+    "name": "German Bundesliga",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "epl",
+    "name": "English Premier League",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "laliga",
+    "name": "Spanish LaLiga",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "ligamx",
+    "name": "Liga MX",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "ligue1",
+    "name": "French Ligue 1",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "mlb",
+    "name": "Major League Baseball",
+    "sport": "baseball",
+    "period_kind": "inning",
+    "regulation_periods": 9
+  },
+  {
+    "alias": "mls",
+    "name": "Major League Soccer",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "nba",
+    "name": "National Basketball Association",
+    "sport": "basketball",
+    "period_kind": "quarter",
+    "regulation_periods": 4
+  },
+  {
+    "alias": "ncaab",
+    "name": "NCAA Division I Men's Basketball",
+    "sport": "basketball",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "ncaaf",
+    "name": "NCAA Division I FBS Football",
+    "sport": "football",
+    "period_kind": "quarter",
+    "regulation_periods": 4
+  },
+  {
+    "alias": "nfl",
+    "name": "National Football League",
+    "sport": "football",
+    "period_kind": "quarter",
+    "regulation_periods": 4
+  },
+  {
+    "alias": "nhl",
+    "name": "National Hockey League",
+    "sport": "hockey",
+    "period_kind": "period",
+    "regulation_periods": 3
+  },
+  {
+    "alias": "nwsl",
+    "name": "National Women's Soccer League",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "seriea",
+    "name": "Italian Serie A",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "ucl",
+    "name": "UEFA Champions League",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "uel",
+    "name": "UEFA Europa League",
+    "sport": "soccer",
+    "period_kind": "half",
+    "regulation_periods": 2
+  },
+  {
+    "alias": "wnba",
+    "name": "Women's National Basketball Association",
+    "sport": "basketball",
+    "period_kind": "quarter",
+    "regulation_periods": 4
+  }
+]

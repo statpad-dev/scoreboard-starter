@@ -1,0 +1,19 @@
+{
+  "name": "statpad-scoreboard-starter",
+  "private": true,
+  "type": "module",
+  "description": "A live scoreboard for a day's games that runs on a recorded game with no key, then on Statpad with one request per poll, and can keep a Discord message up to date.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node scoreboard.mjs",
+    "nba": "node scoreboard.mjs --league nba",
+    "serve": "node scoreboard.mjs --serve",
+    "test": "node --test test/board.test.mjs test/changed-play.test.mjs test/live.test.mjs test/discord.test.mjs test/run.test.mjs"
+  },
+  "dependencies": {
+    "@statpad/sdk": "~0.1.6"
+  }
+}

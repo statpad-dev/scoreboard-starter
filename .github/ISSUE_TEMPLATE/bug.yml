@@ -1,0 +1,24 @@
+name: Something doesn't work
+description: The scoreboard or the tests don't do what the README says.
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: What you ran
+      description: The command and its output or error. Remove your API key and Discord webhook URL first.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Node version
+      description: The output of `node --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [replay (no key), live, live with Discord]
+    validations:
+      required: true
