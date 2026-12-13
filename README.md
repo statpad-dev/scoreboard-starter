@@ -26,7 +26,7 @@ cd scoreboard-starter
 npm ci
 npm start          # replays Bills at Vikings, November 9, 2026, in 20 seconds
 npm run nba        # replays Jazz at Lakers, December 10, 2026
-npm test           # 47 tests, including the changed-play test below
+npm test           # the tests, including the changed-play test below
 ```
 
 The recordings in `data/` are real change logs from Statpad's stream, the same format as the files on [statpad.dev/docs/replay](https://statpad.dev/docs/replay?ref=starter). The replay turns them into exactly the response live mode reads, so the board code can't tell the two apart.
@@ -122,7 +122,7 @@ Statpad's stream applies the same rules for apps that follow plays live. [statpa
 - `scoreboard.mjs` picks the mode, draws the board and wires up Discord and the page.
 - `src/board.mjs` turns one slate into rows and text. `src/live.mjs` is the poll loop and its schedule. `src/recording.mjs` replays a change log into a slate. `src/discord.mjs` keeps the message up to date, and `src/page.mjs` is the local page.
 - `data/` holds the two recordings and the period names of each league.
-- `test/` has 47 `node:test` tests. Live mode runs through the real SDK against a local stand-in for the API that serves the recording, so no test needs a key or the network. CI runs them on Node 20, 22 and 24, then runs the replay.
+- `test/` has the `node:test` tests. Live mode runs through the real SDK against a local stand-in for the API that serves the recording, so no test needs a key or the network. CI runs them on Node 20, 22 and 24, then runs the replay.
 
 ## Where to go next
 
