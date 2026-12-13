@@ -59,6 +59,19 @@ test('posts a new message when the saved one was deleted', async () => {
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).message_id, '1001');
 });
 
+test('gives up on an update after three 429s and sends the next one', async () => {
+  const hook = await webhook({ slowDown: 3 });
+  const discord = createDiscord(hook.url, { stateFile: stateFile(), log: () => {} });
+  await assert.rejects(discord.update('one'), /rate limiting/);
+  await discord.update('two');
+  hook.close();
+  assert.deepEqual(hook.requests.map((r) => r.content), ['one', 'one', 'one', 'two']);
+});
+
+test("a malformed webhook URL doesn't end up in the error", () => {
+  assert.throws(() => createDiscord(`https://discord.com:99999/api/webhooks/1/${TOKEN}`), (error) => !error.message.includes(TOKEN));
+});
+
 test('waits when Discord answers 429, then sends', async () => {
   const hook = await webhook({ slowDown: 1 });
   const discord = createDiscord(hook.url, { stateFile: stateFile(), log: () => {} });

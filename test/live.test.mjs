@@ -115,6 +115,16 @@ test('it stops on quota_exhausted instead of polling again', async () => {
   assert.equal(api.requests.length, 2);
 });
 
+test('a failing API stops once the last good read is past the follow window', async () => {
+  const live = slateAt(changes, 645);
+  const api = await standIn([live, { problem: { status: 503, code: 'unavailable', title: 'Unavailable' } }]);
+  let clock = Date.parse('2026-11-10T02:00:00Z');
+  const { result } = await follow(api.statpad, { now: () => clock, wait: async () => { clock += 6 * 60 * MIN; } });
+  api.close();
+  assert.equal(result.reason, 'the last good read says the slate is over');
+  assert.equal(api.requests.length, result.polls);
+});
+
 test('it stops on a rejected key', async () => {
   const api = await standIn([{ problem: { status: 401, code: 'unauthorized', title: 'Unauthorized' } }]);
   await assert.rejects(follow(api.statpad), { code: 'unauthorized' });
@@ -126,16 +136,19 @@ const at = (iso) => Date.parse(iso);
 const schedule = [
   ['no games: done', [], at('2026-12-13T17:00:00Z'), { done: true, reason: 'there are no games on this date' }],
   ['every game over: done', [{ status: 'complete' }, { status: 'postponed' }], at('2026-12-13T23:00:00Z'), { done: true, reason: 'every game is over' }],
-  ['a game on: poll interval', [{ status: 'inprogress' }, { status: 'scheduled', scheduled_at: '2026-12-14T01:20:00Z' }], at('2026-12-13T19:00:00Z'), { done: false, waitMs: MIN }],
+  ['a game on: poll interval', [{ status: 'inprogress', scheduled_at: '2026-12-13T18:00:00Z' }, { status: 'scheduled', scheduled_at: '2026-12-14T01:20:00Z' }], at('2026-12-13T19:00:00Z'), { done: false, waitMs: MIN }],
   ['past the start but not started yet: poll interval', [{ status: 'scheduled', scheduled_at: '2026-12-13T18:00:00Z' }], at('2026-12-13T18:02:00Z'), { done: false, waitMs: MIN }],
   ['before the first game: sleep until it, at most 15 minutes', [{ status: 'scheduled', scheduled_at: '2026-12-13T18:00:00Z' }], at('2026-12-13T12:00:00Z'), { done: false, waitMs: 15 * MIN }],
   ['five minutes before the first game: sleep five minutes', [{ status: 'scheduled', scheduled_at: '2026-12-13T18:00:00Z' }], at('2026-12-13T17:55:00Z'), { done: false, waitMs: 5 * MIN }],
-  ['a delay past 09:00 UTC the next day: done', [{ status: 'delayed' }], at('2026-12-14T09:01:00Z'), { done: true, reason: 'the day is over' }],
-  ['a game in progress past 09:00 UTC the next day: keep going', [{ status: 'inprogress' }], at('2026-12-14T09:01:00Z'), { done: false, waitMs: MIN }],
+  ['a late game that runs past midnight: keep going', [{ status: 'complete', scheduled_at: '2026-12-13T18:00:00Z' }, { status: 'inprogress', scheduled_at: '2026-12-14T03:30:00Z' }], at('2026-12-14T08:00:00Z'), { done: false, waitMs: MIN }],
+  ['a game scheduled after midnight Pacific: wait for it', [{ status: 'scheduled', scheduled_at: '2026-12-14T09:30:00Z' }], at('2026-12-14T09:01:00Z'), { done: false, waitMs: 15 * MIN }],
+  ['still in progress 10 hours after the last start: done', [{ status: 'inprogress', scheduled_at: '2026-12-13T18:00:00Z' }], at('2026-12-14T04:01:00Z'), { done: true, reason: 'it is 10 hours after the last start time' }],
+  ['a stuck game a week later: done', [{ status: 'halftime', scheduled_at: '2026-12-13T18:00:00Z' }], at('2026-12-20T18:00:00Z'), { done: true, reason: 'it is 10 hours after the last start time' }],
+  ['a time_tbd game gets the whole day', [{ status: 'time_tbd', scheduled_at: '2026-12-13T05:00:00Z' }], at('2026-12-14T03:00:00Z'), { done: false, waitMs: 15 * MIN }],
 ];
 for (const [name, games, now, expected] of schedule) {
   test(`nextPoll: ${name}`, () => {
-    assert.deepEqual(nextPoll(games, { now, pollMs: MIN, date: '2026-12-13' }), expected);
+    assert.deepEqual(nextPoll(games, { now, pollMs: MIN }), expected);
   });
 }
 

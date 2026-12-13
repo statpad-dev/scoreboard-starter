@@ -14,12 +14,11 @@ const scoreAt = (changes, seq) => {
   return `${game.away_score}-${game.home_score}`;
 };
 
-for (const [league, changes, every] of [['nfl', nfl, 1], ['nba', nba, 5]]) {
+for (const [league, changes] of [['nfl', nfl], ['nba', nba]]) {
   test(`${league}: a restart at any seq shows the same board as a process that never stopped`, () => {
     const running = new Replica();
-    for (const [i, change] of changes.entries()) {
+    for (const change of changes) {
       running.apply(change);
-      if (i % every !== 0 && i !== changes.length - 1) continue;
       assert.equal(board(league, slateAt(changes, change.seq)), board(league, running.slate()), `seq ${change.seq}`);
     }
   });

@@ -30,7 +30,7 @@ const timeZone = env.SCOREBOARD_TZ || 'America/New_York';
 const key = env.STATPAD_API_KEY?.trim();
 const tty = process.stdout.isTTY;
 const log = (line) => console.log(line);
-const discord = env.DISCORD_WEBHOOK_URL?.trim() ? createDiscord(env.DISCORD_WEBHOOK_URL.trim(), { log }) : undefined;
+let discord;
 
 let board = { title: '', rows: [], updated_at: null };
 let printed = '';
@@ -72,7 +72,7 @@ async function replay() {
     show(title, frame.rows);
     // Discord takes about one edit a second from a webhook, so the replay sends at most one every 2 s.
     if (discord && (final || Date.now() - sentAt >= 2_000)) {
-      await discord.update(discordText(title, frame.rows));
+      await discord.update(discordText(title, frame.rows)).catch((error) => log(`The Discord update failed: ${error.message}`));
       sentAt = Date.now();
     }
     if (!final && seconds > 0) await sleep((seconds * 1_000) / frames.length);
@@ -87,7 +87,7 @@ async function live() {
   const date = args.date ?? env.SCOREBOARD_DATE ?? todayIn(timeZone);
   const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
   const title = `${name} scoreboard · ${day}`;
-  const statpad = new Statpad({ apiKey: key });
+  const statpad = new Statpad({ apiKey: key, maxRetries: 0 });
   const result = await followSlate({
     statpad,
     league,
@@ -108,6 +108,7 @@ async function live() {
 
 try {
   leagueInfo(league);
+  if (env.DISCORD_WEBHOOK_URL?.trim()) discord = createDiscord(env.DISCORD_WEBHOOK_URL.trim(), { log });
   if (args.serve) {
     const port = Number(env.PORT || 8787);
     await servePage({ port, board: () => board });

@@ -2,6 +2,8 @@
 
 A live scoreboard for one league's games on one day, in Node. It runs first on a recorded game, with no account, no key and no network. One environment variable switches it to live data from [Statpad](https://statpad.dev/?ref=starter), read with one request per poll for the whole day's slate. It can keep one Discord message up to date and serve a local page, and the API key stays on the machine that runs it.
 
+It grew out of the [Discord fantasy scoreboard](https://statpad.dev/blog/discord-fantasy-scoreboard/?ref=starter) post. That project scores a fantasy matchup from box scores; this one shows every game's score, which is what one request for the slate can carry.
+
 ```
 NFL scoreboard · Sunday, December 13
 ATL    6  @  CLE   24   4th quarter 13:32
@@ -24,7 +26,7 @@ cd scoreboard-starter
 npm ci
 npm start          # replays Bills at Vikings, November 9, 2026, in 20 seconds
 npm run nba        # replays Jazz at Lakers, December 10, 2026
-npm test           # 41 tests, including the changed-play test below
+npm test           # 47 tests, including the changed-play test below
 ```
 
 The recordings in `data/` are real change logs from Statpad's stream, the same format as the files on [statpad.dev/docs/replay](https://statpad.dev/docs/replay?ref=starter). The replay turns them into exactly the response live mode reads, so the board code can't tell the two apart.
@@ -56,7 +58,7 @@ That response has every game on the date with its score, and the period and cloc
 
 - While a game is on, it polls every `POLL_SECONDS` (default 60, at least 15).
 - Before the first game it sleeps until the next start time, waking at least every 15 minutes in case a start time moves.
-- It stops when every game is over (final, postponed or cancelled), when the date has no games, on `quota_exhausted`, or at 09:00 UTC the next day with nothing in progress.
+- It stops when every game is over (final, postponed or cancelled), when the date has no games, on `quota_exhausted`, or 10 hours after the last game's start time, so a game stuck in progress can't keep it polling. A `time_tbd` game, which has no start time, gets until 10 hours after the end of its day.
 
 Each poll prints what it cost: `Poll 3 counted. 3 counted this run, 2,164 left this period.`
 
@@ -72,7 +74,7 @@ Each poll prints what it cost: `Poll 3 counted. 3 counted this run, 2,164 left t
 
 ## How many requests a game night uses
 
-One poll is one request, and only polls that return a changed slate count. A 304 is free, and so is the time before the first game, which the scoreboard mostly sleeps through. While games are on, the slate changes nearly every poll, so count one request per poll for every hour that at least one game is in progress:
+The client is built with `maxRetries: 0`, so one poll is one HTTP request, and the loop itself waits and backs off when a request fails. Only a 200 counts against the monthly allowance. A 304, a 429 or a 5xx doesn't. Before the first game the scoreboard mostly sleeps: its first read counts, and so does a read after the schedule changed, but the rest are 304s. While games are on, the slate changes nearly every poll, so count one request per poll for every hour that at least one game is in progress:
 
 | Slate | Hours with a game on | Every 60 s | Every 30 s | Every 15 s |
 | --- | --- | --- | --- | --- |
@@ -120,11 +122,11 @@ Statpad's stream applies the same rules for apps that follow plays live. [statpa
 - `scoreboard.mjs` picks the mode, draws the board and wires up Discord and the page.
 - `src/board.mjs` turns one slate into rows and text. `src/live.mjs` is the poll loop and its schedule. `src/recording.mjs` replays a change log into a slate. `src/discord.mjs` keeps the message up to date, and `src/page.mjs` is the local page.
 - `data/` holds the two recordings and the period names of each league.
-- `test/` has 41 `node:test` tests. Live mode runs through the real SDK against a local stand-in for the API that serves the recording, so no test needs a key or the network. CI runs them on Node 20, 22 and 24, then runs the replay.
+- `test/` has 47 `node:test` tests. Live mode runs through the real SDK against a local stand-in for the API that serves the recording, so no test needs a key or the network. CI runs them on Node 20, 22 and 24, then runs the replay.
 
 ## Where to go next
 
-- [A fantasy football scoreboard for your Discord channel](https://statpad.dev/blog/discord-fantasy-scoreboard/?ref=starter) scores players from box scores, one request per game.
+- [A fantasy football scoreboard for your Discord channel](https://statpad.dev/blog/discord-fantasy-scoreboard/?ref=starter) is the project this one grew from. It scores a fantasy matchup from each game's box score, which costs two more requests for every game in progress on each pass.
 - [A live NFL scoreboard in SwiftUI](https://github.com/statpad-dev/swiftui-live-scoreboard) follows one game play by play and resumes by seq after the phone drops its connection.
 - The [NFL](https://statpad.dev/nfl-api/?ref=starter) and [NBA](https://statpad.dev/nba-api/?ref=starter) pages show the responses for each league, and the [API docs](https://statpad.dev/docs?ref=starter) cover every endpoint.
 

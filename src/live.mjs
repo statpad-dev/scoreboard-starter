@@ -21,16 +21,21 @@ export function todayIn(timeZone, now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+// How long after a game's start time the scoreboard keeps following it. A game still listed in
+// progress after that is suspended or stale, and polling it would only spend the allowance. A
+// time_tbd game's scheduled_at is the start of its US Eastern day, so it gets a day more.
+export const FOLLOW_HOURS = 10;
+
 // Decides when to poll next. While a game is on it polls every pollMs. Before the first game it
 // sleeps until the next start, waking at least every 15 minutes in case a start time moves. It
-// stops when every game is over, when the date has no games, or at 09:00 UTC the day after the
-// date with nothing in progress.
-export function nextPoll(games, { now, pollMs, date }) {
+// stops when every game is over, when the date has no games, or FOLLOW_HOURS after the last start
+// time, whatever the games' statuses say then.
+export function nextPoll(games, { now, pollMs }) {
   if (games.length === 0) return { done: true, reason: 'there are no games on this date' };
   if (games.every((game) => OVER.has(game.status))) return { done: true, reason: 'every game is over' };
-  const deadline = Date.parse(`${date}T00:00:00Z`) + 33 * 60 * MINUTE;
-  if (now > deadline && !games.some((game) => game.status === 'inprogress' || game.status === 'halftime')) {
-    return { done: true, reason: 'the day is over' };
+  const until = (game) => Date.parse(game.scheduled_at) + (game.status === 'time_tbd' ? 24 + FOLLOW_HOURS : FOLLOW_HOURS) * 60 * MINUTE;
+  if (now > Math.max(...games.map(until))) {
+    return { done: true, reason: `it is ${FOLLOW_HOURS} hours after the last start time` };
   }
   const due = (game) => game.status === 'scheduled' && Date.parse(game.scheduled_at) <= now;
   if (games.some((game) => PLAYING.has(game.status) || due(game))) return { done: false, waitMs: pollMs };
@@ -44,7 +49,8 @@ export function nextPoll(games, { now, pollMs, date }) {
 
 // Polls the slate until nextPoll says it's done. onSlate gets the slate after every poll; a 304
 // passes the slate it already had, because nothing changed. It returns the number of polls and how
-// many of them counted against the monthly allowance.
+// many of them counted against the monthly allowance. Build statpad with maxRetries: 0, so each
+// poll is exactly one HTTP request and this loop does the retrying and backing off.
 export async function followSlate({ statpad, league, date, timeZone, pollMs, onSlate, log, now = Date.now, wait = sleep }) {
   let etag;
   let slate;
@@ -82,12 +88,14 @@ export async function followSlate({ statpad, league, date, timeZone, pollMs, onS
         if (error.status >= 400 && error.status < 500) throw error;
       }
       failures++;
+      if (slate && nextPoll(slate.data, { now: now(), pollMs }).done) return { polls, counted, reason: 'the last good read says the slate is over' };
+      if (!slate && failures >= 10) throw error;
       const delay = Math.min(5 * MINUTE, pollMs * 2 ** failures);
       log(`This poll failed, so the scoreboard will try again in ${Math.round(delay / 1_000)} s. ${error.message}`);
       await wait(delay);
       continue;
     }
-    const next = nextPoll(slate.data, { now: now(), pollMs, date });
+    const next = nextPoll(slate.data, { now: now(), pollMs });
     await onSlate(slate, { polls, counted, notModified: response.status === 304, allowance: parseAllowance(response.headers.get('RateLimit')), next });
     if (next.done) return { polls, counted, reason: next.reason };
     await wait(next.waitMs);
