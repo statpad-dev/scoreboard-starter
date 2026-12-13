@@ -26,7 +26,7 @@ cd scoreboard-starter
 npm ci
 npm start          # replays Bills at Vikings, November 9, 2026, in 20 seconds
 npm run nba        # replays Jazz at Lakers, December 10, 2026
-npm test           # the tests, including the changed-play test below
+npm test           # runs the tests, including the changed-play test below
 ```
 
 The recordings in `data/` are real change logs from Statpad's stream, the same format as the files on [statpad.dev/docs/replay](https://statpad.dev/docs/replay?ref=starter). The replay turns them into exactly the response live mode reads, so the board code can't tell the two apart.
